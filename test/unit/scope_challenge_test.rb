@@ -48,9 +48,10 @@ class RedmineMcpPluginScopeChallengeTest < ActiveSupport::TestCase
     assert_equal 'add_issues add_issue_notes', scope_of(header)
   end
 
-  def test_private_note_and_admin_have_no_outgoing_correlation
+  def test_private_note_editing_and_admin_have_no_outgoing_correlation
     refute Challenge::CORRELATED_SCOPES.key?(:view_private_notes)
     refute Challenge::CORRELATED_SCOPES.key?(:set_notes_private)
+    refute Challenge::CORRELATED_SCOPES.key?(:edit_own_issue_notes)
     refute Challenge::CORRELATED_SCOPES.key?(:edit_wiki_pages)
     refute Challenge::CORRELATED_SCOPES.key?(:admin)
   end
@@ -123,12 +124,15 @@ class RedmineMcpPluginScopeChallengeTest < ActiveSupport::TestCase
     end
   end
 
-  # Registering a write tool (log_time) must not add its scope to sign-in:
-  # OAuth applications set up for the old request would refuse every sign-in.
+  # Registering a write tool (log_time, edit_own_issue_notes) must not add its
+  # scope to sign-in: OAuth applications set up for the old request would refuse
+  # every sign-in.
   def test_initial_scopes_never_add_a_write_scope_on_their_own
     with_mcp_settings('read_only' => '0') do
       assert_includes Challenge.offered_write_scopes, :log_time
+      assert_includes Challenge.offered_write_scopes, :edit_own_issue_notes
       assert_not_includes Challenge.initial_scopes, 'log_time'
+      assert_not_includes Challenge.initial_scopes, 'edit_own_issue_notes'
     end
   end
 
