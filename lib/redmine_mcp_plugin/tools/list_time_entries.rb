@@ -5,20 +5,19 @@ module RedmineMcpPlugin
     class ListTimeEntries < Base
       tool_name 'list_time_entries'
       title 'List time entries'
-      description 'List time entries visible across all projects, or for one project tree or ' \
+      description 'List time entries visible across all projects, or for one project or ' \
                   'issue, optionally filtered by user, activity or spent-on date range.'
       permission :view_time_entries
       input_schema(
         'type' => 'object',
         'properties' => {
           'project' => { 'type' => %w[string integer],
-                         'description' => 'Project identifier or numeric id. Includes descendant ' \
-                                          'projects by default. Omit project and issue_id to search ' \
-                                          'all visible projects.' },
-          'include_subprojects' => { 'type' => 'boolean', 'default' => true,
+                         'description' => 'Project identifier or numeric id. Omit project and ' \
+                                          'issue_id to search all visible projects.' },
+          'include_subprojects' => { 'type' => 'boolean', 'default' => false,
                                      'description' => 'When project is given, include entries in ' \
-                                                      'descendant projects. Defaults to true, ' \
-                                                      'matching Redmine. Has no effect without project.' },
+                                                      'descendant projects. Defaults to false. Has ' \
+                                                      'no effect without project.' },
           'issue_id' => { 'type' => 'integer',
                           'description' => 'Issue id. Resolves the project and restricts results ' \
                                            'to that issue.' },
@@ -104,8 +103,7 @@ module RedmineMcpPlugin
       end
 
       def include_subprojects?(arguments)
-        value = arguments['include_subprojects']
-        value.nil? ? true : value
+        arguments['include_subprojects'] == true
       end
 
       def apply_date_range(scope, arguments)

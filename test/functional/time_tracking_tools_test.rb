@@ -556,8 +556,21 @@ class RedmineMcpPluginTimeTrackingToolsTest < ActiveSupport::TestCase
     assert_equal 'Design', first[:activity][:name]
   end
 
-  def test_list_time_entries_includes_subprojects_by_default
+  def test_list_time_entries_excludes_subprojects_by_default
     result = call_as(User.find(3), 'list_time_entries', 'project' => 'ecookbook')[:result]
+
+    assert_not result[:isError], result[:content]&.first&.dig(:text)
+    payload = result[:structuredContent]
+
+    assert_equal 3, payload[:total_count]
+    assert_in_delta 155.25, payload[:total_hours], 0.001
+    assert_equal [3, 1, 2], payload[:time_entries].map { |entry| entry[:id] }
+    assert_not_includes payload[:time_entries].map { |entry| entry[:id] }, 4
+  end
+
+  def test_list_time_entries_can_include_subprojects
+    result = call_as(User.find(3), 'list_time_entries', 'project' => 'ecookbook',
+                     'include_subprojects' => true)[:result]
 
     assert_not result[:isError], result[:content]&.first&.dig(:text)
     payload = result[:structuredContent]
@@ -569,18 +582,6 @@ class RedmineMcpPluginTimeTrackingToolsTest < ActiveSupport::TestCase
     subproject_entry = payload[:time_entries].find { |entry| entry[:id] == 4 }
     assert_equal 'subproject1', subproject_entry[:project][:identifier]
     assert_nil subproject_entry[:issue]
-  end
-
-  def test_list_time_entries_can_exclude_subprojects
-    result = call_as(User.find(3), 'list_time_entries', 'project' => 'ecookbook',
-                     'include_subprojects' => false)[:result]
-
-    assert_not result[:isError], result[:content]&.first&.dig(:text)
-    payload = result[:structuredContent]
-
-    assert_equal 3, payload[:total_count]
-    assert_in_delta 155.25, payload[:total_hours], 0.001
-    assert_equal [3, 1, 2], payload[:time_entries].map { |entry| entry[:id] }
   end
 
   def test_list_time_entries_resolves_a_project_by_numeric_id
@@ -677,7 +678,7 @@ class RedmineMcpPluginTimeTrackingToolsTest < ActiveSupport::TestCase
 
   def test_list_time_entries_filters_by_activity
     result = call_as(User.find(3), 'list_time_entries', 'project' => 'ecookbook',
-                     'activity_id' => 10)[:result]
+                     'include_subprojects' => true, 'activity_id' => 10)[:result]
 
     assert_not result[:isError], result[:content]&.first&.dig(:text)
     payload = result[:structuredContent]
@@ -737,7 +738,7 @@ class RedmineMcpPluginTimeTrackingToolsTest < ActiveSupport::TestCase
                               spent_on: Date.new(2026, 1, 2))
 
     result = call_as(User.find(1), 'list_time_entries', 'project' => 'ecookbook',
-                     'issue_id' => 5)[:result]
+                     'issue_id' => 5, 'include_subprojects' => true)[:result]
 
     assert_not result[:isError], result[:content]&.first&.dig(:text)
     payload = result[:structuredContent]

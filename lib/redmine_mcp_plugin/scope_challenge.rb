@@ -16,6 +16,7 @@ module RedmineMcpPlugin
     # than gating an operation, but it is a read scope and so is declared here.
     SCOPE_TIERS = {
       view_project: :read,
+      search_project: :read,
       view_issues: :read,
       view_wiki_pages: :read,
       view_issue_watchers: :read,

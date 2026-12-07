@@ -7,12 +7,12 @@ class McpControllerTest < Redmine::ControllerTest
   fixtures :projects, :users, :email_addresses, :roles, :members, :member_roles,
            :issues, :issue_statuses, :trackers, :projects_trackers, :enumerations, :enabled_modules
 
-  # The bootstrap challenge advertises OAUTH_BOOTSTRAP_SCOPES: the three core read
-  # scopes, the two read satellites (watchers, time entries) that ticket 07 folds
-  # into bootstrap, and view_private_notes. No write scope.
+  # The bootstrap challenge advertises OAUTH_BOOTSTRAP_SCOPES: the four core
+  # read scopes, the two read satellites (watchers, time entries) that ticket 07
+  # folds into bootstrap, and view_private_notes. No write scope.
   OAUTH_CHALLENGE =
     'Bearer realm="Redmine", resource_metadata="http://test.host/.well-known/oauth-protected-resource/mcp", ' \
-    'scope="view_issues view_project view_wiki_pages view_issue_watchers view_time_entries view_private_notes"'
+    'scope="view_issues view_project search_project view_wiki_pages view_issue_watchers view_time_entries view_private_notes"'
 
   def setup
     Setting.rest_api_enabled = '1'
@@ -90,7 +90,7 @@ class McpControllerTest < Redmine::ControllerTest
     post_mcp rpc('tools/list')
 
     assert_response :unauthorized
-    assert_equal 'view_issues view_project view_wiki_pages view_issue_watchers view_time_entries view_private_notes ' \
+    assert_equal 'view_issues view_project search_project view_wiki_pages view_issue_watchers view_time_entries view_private_notes ' \
                  'add_issues add_issue_notes manage_versions edit_wiki_pages set_notes_private',
                  response.headers['WWW-Authenticate'][/scope="([^"]*)"/, 1]
   end
@@ -271,6 +271,35 @@ class McpControllerTest < Redmine::ControllerTest
 
     post_mcp rpc('tools/call', { 'name' => 'search_issues' }), oauth
     assert_not json_body.dig('result', 'isError')
+  end
+
+  def test_global_search_challenges_for_search_project
+    oauth = oauth_headers(User.find(2), scopes: 'view_issues view_project')
+
+    post_mcp rpc('tools/call', { 'name' => 'global_search',
+                                 'arguments' => { 'query' => 'CookBook' } }), oauth
+
+    assert_response :forbidden
+    assert_equal(
+      'Bearer error="insufficient_scope", scope="search_project", ' \
+      'resource_metadata="http://test.host/.well-known/oauth-protected-resource/mcp", ' \
+      'error_description="The access token lacks the scope required for this operation"',
+      response.headers['WWW-Authenticate']
+    )
+  end
+
+  def test_global_search_results_follow_the_tokens_scope_narrowing
+    oauth = oauth_headers(User.find(2), scopes: 'search_project view_project')
+
+    post_mcp rpc('tools/call', { 'name' => 'global_search',
+                                 'arguments' => { 'query' => 'CookBook' } }), oauth
+
+    assert_response :success
+    assert_not json_body.dig('result', 'isError')
+    rows = json_body['result']['structuredContent']['results']
+    assert rows.any?
+    assert(rows.all? { |row| row['scope'] == 'projects' }, rows.inspect)
+    assert_includes rows.map { |row| row['id'] }, 1
   end
 
   def test_read_scope_challenge_never_includes_write_scopes

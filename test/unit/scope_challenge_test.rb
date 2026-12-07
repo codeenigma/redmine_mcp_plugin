@@ -68,6 +68,18 @@ class RedmineMcpPluginScopeChallengeTest < ActiveSupport::TestCase
     assert_includes scopes, 'view_project'
   end
 
+  def test_global_search_is_a_read_tier_scope
+    assert_equal :read, Challenge::SCOPE_TIERS.fetch(:search_project)
+
+    header = Challenge.header(
+      permissions: %i[search_project],
+      write: false,
+      resource_metadata: 'https://example.test/meta'
+    )
+
+    assert_equal 'search_project', scope_of(header)
+  end
+
   def test_time_logging_is_a_write_tier_scope
     assert_equal :write, Challenge::SCOPE_TIERS.fetch(:log_time)
 

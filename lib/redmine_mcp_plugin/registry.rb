@@ -17,6 +17,7 @@ module RedmineMcpPlugin
           Tools::GetProject,
           Tools::GetIssue,
           Tools::SearchIssues,
+          Tools::GlobalSearch,
           Tools::ListWikiPages,
           Tools::GetWikiPage,
           Tools::ListEnumerations,

@@ -34,10 +34,10 @@ class McpMetadataControllerTest < Redmine::ControllerTest
     get :protected_resource
 
     assert_response :success
-    # The bootstrap subset (three core reads, the two read satellites and private
+    # The bootstrap subset (four core reads, the two read satellites and private
     # notes), not the full provider scope set and no write scopes. See
     # OAUTH_BOOTSTRAP_SCOPES.
-    assert_equal %w[view_issues view_project view_wiki_pages view_issue_watchers view_time_entries view_private_notes],
+    assert_equal %w[view_issues view_project search_project view_wiki_pages view_issue_watchers view_time_entries view_private_notes],
                  JSON.parse(response.body)['scopes_supported']
   end
 
@@ -49,7 +49,7 @@ class McpMetadataControllerTest < Redmine::ControllerTest
     get :protected_resource
 
     assert_response :success
-    assert_equal %w[view_issues view_project view_wiki_pages view_issue_watchers view_time_entries view_private_notes
+    assert_equal %w[view_issues view_project search_project view_wiki_pages view_issue_watchers view_time_entries view_private_notes
                     add_issues add_issue_notes manage_versions edit_wiki_pages set_notes_private],
                  JSON.parse(response.body)['scopes_supported']
   end
@@ -67,7 +67,7 @@ class McpMetadataControllerTest < Redmine::ControllerTest
     get :authorization_server
 
     assert_response :success
-    assert_equal %w[view_issues view_project view_wiki_pages view_issue_watchers view_time_entries view_private_notes],
+    assert_equal %w[view_issues view_project search_project view_wiki_pages view_issue_watchers view_time_entries view_private_notes],
                  JSON.parse(response.body)['scopes_supported']
   end
 

@@ -107,7 +107,7 @@ plugin publishes protected-resource and authorization-server metadata at:
 ```
 
 The protected-resource metadata and the `/mcp` authentication challenge advertise
-`view_issues view_project view_wiki_pages view_issue_watchers view_time_entries view_private_notes`
+`view_issues view_project search_project view_wiki_pages view_issue_watchers view_time_entries view_private_notes`
 as the read bootstrap scopes for an initial client handshake. When read-only mode
 is off, they also advertise the write scopes ticked under **Write scopes requested
 at sign-in** on the plugin's settings page, by default
@@ -160,10 +160,11 @@ tokens that already hold `add_issues`.
 | Identity | `whoami` | None |
 | Projects | `list_projects`, `get_project` | `view_project` |
 | Issues | `search_issues`, `get_issue` | `view_issues` |
+| Global search | `global_search` (all visible projects, or one project and optionally its subprojects; optional type filter) | `search_project`; each result type also follows its own `view_*` permission and OAuth scopes |
 | Wiki pages | `list_wiki_pages`, `get_wiki_page` | `view_wiki_pages` |
 | Metadata | `list_enumerations` | None |
 | Time entries | `list_time_entry_activities`, `list_time_entry_fields` | None; project-scoped results follow project visibility |
-| List time entries | `list_time_entries` (all visible projects, one project tree, or one issue) | `view_time_entries`; project and issue contexts also require it on the named project; results follow project and role time-entry visibility |
+| List time entries | `list_time_entries` (all visible projects, one project and optionally its subprojects, or one issue) | `view_time_entries`; project and issue contexts also require it on the named project; results follow project and role time-entry visibility |
 | Users | `list_users` | Filtered by Redmine principal visibility |
 | Issue custom fields | `list_issue_custom_fields` | `view_issues`, plus `add_issues` on the project |
 | Create an issue | `create_issue` (optional `custom_fields`, by id or name; see `list_issue_custom_fields`) | `add_issues`; read-only mode must be disabled |
@@ -178,20 +179,20 @@ those values to `log_time` as `custom_fields`, keyed by field id or name. When
 `issue_id` unless Redmine itself makes that field mandatory for every time entry.
 
 `list_time_entries` lists visible time entries across all projects, or narrows
-to one project tree or issue. Omit `project` and `issue_id` for a global query;
-pass `project` to include its subprojects by default (`include_subprojects: false`
-for the exact project), or `issue_id` for one issue. Optional `user_id`,
-`activity_id`, and spent-on date filters narrow the results. `total_hours` is
-summed over the full filtered set, not just the returned page. Results follow
-Redmine's role-level time-entry visibility, and issue id/subject are omitted when
-the caller cannot read the issue. For a question such as hours spent by one
-person last week, resolve them with `list_users(name: "Sam")`, then call
+to one project or issue. Omit `project` and `issue_id` for a global query; pass
+`project` for the exact project (`include_subprojects: true` to include its
+descendants), or `issue_id` for one issue. Optional `user_id`, `activity_id`,
+and spent-on date filters narrow the results. `total_hours` is summed over the
+full filtered set, not just the returned page. Results follow Redmine's
+role-level time-entry visibility, and issue id/subject are omitted when the
+caller cannot read the issue. For a question such as hours spent by one person
+last week, resolve them with `list_users(name: "Sam")`, then call
 `list_time_entries` with the returned `user_id` and the spent-on dates, omitting
 `project` and `issue_id`.
 
 Tool arguments are validated against their declared schemas. The paginated
-tools (`list_projects`, `search_issues`, `list_wiki_pages`, `list_users`, and
-`list_time_entries`) support `limit` and `offset`, report pagination metadata,
+tools (`list_projects`, `search_issues`, `global_search`, `list_wiki_pages`,
+`list_users`, and `list_time_entries`) support `limit` and `offset`, report pagination metadata,
 and cap each page at the configured maximum (100 by default, with an absolute
 maximum of 1000).
 
