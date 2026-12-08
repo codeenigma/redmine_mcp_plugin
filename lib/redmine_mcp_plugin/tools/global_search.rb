@@ -80,7 +80,8 @@ module RedmineMcpPlugin
         with_current_user do
           rows = fetcher.results(offset, limit_for(arguments)).map { |result| summarise(result) }
           paged(total: fetcher.result_count, offset: offset, key: :results, rows: rows)
-            .merge(counts_by_type: fetcher.result_count_by_type.to_h)
+            .merge(counts_by_type: fetcher.result_count_by_type.to_h,
+                   base_url: redmine_base_url)
         end
       end
 
@@ -108,7 +109,7 @@ module RedmineMcpPlugin
 
       def empty_page(offset)
         paged(total: 0, offset: offset, key: :results, rows: [])
-          .merge(counts_by_type: {})
+          .merge(counts_by_type: {}, base_url: redmine_base_url)
       end
 
       def summarise(result)
@@ -122,7 +123,7 @@ module RedmineMcpPlugin
           project_identifier: project&.identifier,
           description: result.event_description,
           datetime: iso(result.event_datetime),
-          url: path_for(result)
+          url: absolute_url(path_for(result))
         }
       end
 

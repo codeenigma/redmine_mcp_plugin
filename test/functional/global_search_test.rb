@@ -33,6 +33,7 @@ class RedmineMcpPluginGlobalSearchTest < ActiveSupport::TestCase
     assert_equal 0, payload[:offset]
     assert_equal false, payload[:has_more]
     assert_equal 1, payload[:counts_by_type].values.sum
+    assert_equal 'https://redmine.example.test', payload[:base_url]
 
     row = payload[:results].first
     assert_equal issue.id, row[:id]
@@ -41,7 +42,7 @@ class RedmineMcpPluginGlobalSearchTest < ActiveSupport::TestCase
     assert_match(/mcpglobalsearchneedle/, row[:title])
     assert_equal 'eCookbook', row[:project]
     assert_equal 'ecookbook', row[:project_identifier]
-    assert row[:url].end_with?("/issues/#{issue.id}"), row[:url]
+    assert_equal "https://redmine.example.test/issues/#{issue.id}", row[:url]
   end
 
   def test_filters_by_type_and_includes_projects_and_wiki_pages
@@ -51,12 +52,14 @@ class RedmineMcpPluginGlobalSearchTest < ActiveSupport::TestCase
     assert_not_nil project_row
     assert_equal 'projects', project_row[:scope]
     assert_equal 'ecookbook', project_row[:project_identifier]
+    assert project_row[:url].start_with?('https://redmine.example.test/'), project_row[:url]
 
     wiki_payload = search(User.find(1), 'query' => 'CookBook', 'types' => ['wiki_pages'])
 
     wiki_row = wiki_payload[:results].find { |row| row[:scope] == 'wiki_pages' }
     assert_not_nil wiki_row
     assert_equal 'ecookbook', wiki_row[:project_identifier]
+    assert wiki_row[:url].start_with?('https://redmine.example.test/'), wiki_row[:url]
   end
 
   def test_defaults_to_the_exact_project_but_can_include_subprojects
@@ -135,7 +138,8 @@ class RedmineMcpPluginGlobalSearchTest < ActiveSupport::TestCase
   def build_server(user)
     RedmineMcpPlugin::McpServer.build(
       tools: RedmineMcpPlugin::Registry.all.select { |tool| tool.available_to?(user, oauth_scopes: nil) },
-      server_context: { user: user, auth: { mode: :api_key } }
+      server_context: { user: user, auth: { mode: :api_key },
+                        base_url: 'https://redmine.example.test' }
     )
   end
 

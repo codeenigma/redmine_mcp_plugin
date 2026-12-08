@@ -6,7 +6,8 @@ module RedmineMcpPlugin
       tool_name 'whoami'
       title 'Current user'
       description 'Return the Redmine user this MCP connection is authenticated as, ' \
-                  'and the OAuth2 scopes limiting it if any.'
+                  'the Redmine base URL for absolute links, and the OAuth2 scopes ' \
+                  'limiting it if any.'
       input_schema('type' => 'object', 'additionalProperties' => false)
 
       private
@@ -24,6 +25,7 @@ module RedmineMcpPlugin
           # "no scope restrictions" apart from "a token granting nothing".
           oauth_scopes: oauth? ? Array(oauth_scopes).map(&:to_s).sort : nil,
           authentication_mode: auth_mode.to_s.presence,
+          base_url: redmine_base_url,
           read_only_server: Settings.read_only?
         }
       end

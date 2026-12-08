@@ -71,7 +71,7 @@ class McpController < ApplicationController
       tools: tools,
       prompts: RedmineMcpPlugin::Prompts.all,
       resource_templates: RedmineMcpPlugin::Resources.templates,
-      server_context: { user: User.current, auth: @mcp_auth }
+      server_context: { user: User.current, auth: @mcp_auth, base_url: redmine_base_url }
     )
     render_rpc(server.handle(message.deep_symbolize_keys), :ok)
   end
@@ -241,9 +241,15 @@ class McpController < ApplicationController
     arguments.is_a?(Hash) ? arguments : {}
   end
 
+  # The absolute URL the client used to reach this Redmine, including any
+  # relative URL root. Tool results are often rendered outside the Redmine UI,
+  # so they need a host to turn application paths into usable links.
+  def redmine_base_url
+    request.base_url + (Redmine::Utils.relative_url_root.presence || '')
+  end
+
   def oauth_protected_resource_url
-    base = request.base_url + (Redmine::Utils.relative_url_root.presence || '')
-    "#{base}/.well-known/oauth-protected-resource/mcp"
+    "#{redmine_base_url}/.well-known/oauth-protected-resource/mcp"
   end
 
   def render_rpc(payload, status)

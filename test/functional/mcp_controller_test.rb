@@ -249,6 +249,7 @@ class McpControllerTest < Redmine::ControllerTest
     payload = json_body['result']['structuredContent']
     assert_equal 2, payload['id']
     assert_equal 'api_key', payload['authentication_mode']
+    assert_equal 'http://test.host', payload['base_url']
     assert_nil payload['oauth_scopes']
   end
 

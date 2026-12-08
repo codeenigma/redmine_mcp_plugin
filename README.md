@@ -81,9 +81,11 @@ curl --fail-with-body https://redmine.example.com/mcp \
 ```
 
 A successful JSON-RPC response contains `result.structuredContent` with the
-Redmine user's identity, `authentication_mode` set to `api_key`, and
-`read_only_server` set to `true`. The configured MCP client can now discover the
-other tools with `tools/list`.
+Redmine user's identity, `authentication_mode` set to `api_key`, `base_url` set to
+the absolute Redmine URL, and `read_only_server` set to `true`. `global_search`
+returns absolute result URLs and repeats the same `base_url` in its envelope, so
+a client can render links without guessing the host. The configured MCP client can
+now discover the other tools with `tools/list`.
 
 ## Authentication
 

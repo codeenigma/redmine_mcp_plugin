@@ -150,7 +150,9 @@ The symbols in the sequence are implemented as follows:
    a request-local server.
 7. [`McpServer`](lib/redmine_mcp_plugin/mcp_server.rb) configures the SDK's
    exception reporter and builds an `MCP::Server` with the filtered tools plus
-   the authenticated user and authorization context. `MCP::Server#handle`
+   the authenticated user and authorization context. That context also carries the
+   request's absolute `base_url`, including any relative URL root, so tool results
+   can build absolute links without holding a Rails request object. `MCP::Server#handle`
    handles `server/discover`, `initialize`, `tools/list`, `tools/call`, `ping`,
    JSON-RPC errors, negotiation, and schema validation.
 8. `Tools::Base#run` repeats the write and permission gates after SDK argument

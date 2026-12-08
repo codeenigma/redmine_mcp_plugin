@@ -123,7 +123,7 @@ module RedmineMcpPlugin
         # scopes travel in that context; this instantiates a per-request runner
         # so the instance-side helpers keep reading them off `@user`/`@auth`.
         def call(server_context:, **args)
-          new(server_context[:user], server_context[:auth] || {}).run(args)
+          new(server_context[:user], server_context[:auth] || {}, server_context[:base_url]).run(args)
         end
 
         # Annotations the SDK emits. Derived from `write`/`destructive` so there
@@ -185,13 +185,14 @@ module RedmineMcpPlugin
       # `attr_writer :oauth_scope` on User with no matching reader, so the
       # granted scopes cannot be read back off the model once set -- the plugin
       # has to remember them itself.
-      def initialize(user, auth = {})
+      def initialize(user, auth = {}, base_url = nil)
         super()
         @user = user
         @auth = auth || {}
+        @base_url = base_url
       end
 
-      attr_reader :user, :auth
+      attr_reader :user, :auth, :base_url
 
       def auth_mode    = @auth[:mode]
       def oauth?       = @auth[:mode] == :oauth2
@@ -265,6 +266,24 @@ module RedmineMcpPlugin
       # Clamps to zero when a tool's schema omits the offset minimum.
       def offset_for(arguments)
         [arguments['offset'].presence&.to_i || 0, 0].max
+      end
+
+      # The absolute base URL for links in tool results. The controller supplies
+      # the host the client used; the Redmine setting is the fallback for direct
+      # tool invocations that have no request, such as focused tests.
+      def redmine_base_url
+        @base_url.presence ||
+          "#{Setting.protocol}://#{Setting.host_name}#{Redmine::Utils.relative_url_root}"
+      end
+
+      # Tool clients often render results outside the Redmine UI, so a relative
+      # application path would lose its host. Absolute inputs pass through
+      # unchanged, which also keeps Redmine-generated event URLs intact.
+      def absolute_url(path)
+        return nil if path.nil?
+        return path if path.match?(%r{\Ahttps?://}i)
+
+        "#{redmine_base_url.chomp('/')}/#{path.to_s.sub(%r{\A/}, '')}"
       end
 
       # Uses one pagination envelope so capped result sets remain reachable.
