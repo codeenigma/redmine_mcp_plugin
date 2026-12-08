@@ -109,6 +109,7 @@ class RedmineMcpPluginGlobalSearchTest < ActiveSupport::TestCase
     assert_equal 0, payload[:returned]
     assert_equal [], payload[:results]
     assert_equal({}, payload[:counts_by_type])
+    assert_equal 'https://redmine.example.test', payload[:base_url]
   end
 
   def test_rejects_unknown_types
