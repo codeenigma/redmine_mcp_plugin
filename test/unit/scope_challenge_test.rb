@@ -128,7 +128,9 @@ class RedmineMcpPluginScopeChallengeTest < ActiveSupport::TestCase
   def test_initial_scopes_never_add_a_write_scope_on_their_own
     with_mcp_settings('read_only' => '0') do
       assert_includes Challenge.offered_write_scopes, :log_time
+      assert_includes Challenge.offered_write_scopes, :edit_issues
       assert_not_includes Challenge.initial_scopes, 'log_time'
+      assert_not_includes Challenge.initial_scopes, 'edit_issues'
     end
   end
 

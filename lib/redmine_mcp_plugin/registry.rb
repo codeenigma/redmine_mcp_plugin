@@ -29,6 +29,8 @@ module RedmineMcpPlugin
           Tools::GetGroup,
           Tools::ListIssueCustomFields,
           Tools::CreateIssue,
+          Tools::AddIssueAttachment,
+          Tools::DeleteIssueAttachment,
           Tools::AddIssueNote,
           Tools::LogTime,
           Tools::CreateVersion,

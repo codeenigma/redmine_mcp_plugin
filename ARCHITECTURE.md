@@ -220,9 +220,12 @@ returns one bounded page of attachment metadata (its own `attachments_offset`/
 `attachments_limit`, the latter clamped by the result cap) rather than an unbounded
 list. It surfaces the same URI per attachment as both metadata (`resource_uri`) and
 a `resource_link` content block, so a client with a resource-selection UI picks the
-bytes without the model restating the URI. Bytes never travel in a tool response, and the
-credential-free `human_download_url` is only a manual browser fallback, never an
-advertised client-fetchable resource.
+bytes without the model restating the URI. Attachment writes are separate tools:
+`add_issue_attachment` accepts bytes as base64 input, and `delete_issue_attachment`
+removes one file, both through Redmine's attachable workflow with the issue journal
+recording the change. Bytes never travel in a tool response, and the credential-free
+`human_download_url` is only a manual browser fallback, never an advertised
+client-fetchable resource.
 
 [`McpServer.build`](lib/redmine_mcp_plugin/mcp_server.rb) mounts the template and
 installs a `resources/read` handler that runs after authentication, so every read

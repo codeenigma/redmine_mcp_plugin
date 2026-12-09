@@ -278,6 +278,19 @@ module RedmineMcpPlugin
         }
       end
 
+      # Resolves an issue through core's visibility scope and then re-checks the
+      # OAuth-narrowed view permission. Issue.visible ignores token scopes, so
+      # the second check is what keeps a write-only token from reading an issue
+      # through a tool's result.
+      def visible_issue!(issue_id)
+        issue = Issue.visible(user).find_by(id: issue_id.to_i)
+        if issue.nil? || !issue.visible?(user)
+          raise ToolError, "No visible issue with id #{issue_id.inspect}"
+        end
+
+        issue
+      end
+
       def fetch_project(identifier)
         raise ToolError, 'project is required' if identifier.blank?
 
@@ -319,6 +332,37 @@ module RedmineMcpPlugin
         return nil if principal.nil?
 
         { id: principal.id, name: principal.name, type: principal.is_a?(Group) ? 'Group' : 'User' }
+      end
+
+      # Metadata only; bytes are read through the attachment Resource. The
+      # human_download_url is a credential-free manual fallback for a user
+      # already authenticated to Redmine, not a client-fetchable MCP resource.
+      def attachment_ref(issue, attachment)
+        {
+          id: attachment.id,
+          filename: attachment.filename,
+          filesize: attachment.filesize,
+          content_type: attachment.content_type.presence,
+          description: attachment.description.presence,
+          author: identity(attachment.author),
+          created_on: iso(attachment.created_on),
+          resource_uri: "redmine://issues/#{issue.id}/attachments/#{attachment.id}",
+          human_download_url: RedmineMcpPlugin::Resources.download_url(attachment)
+        }
+      end
+
+      # One `resource_link` block for an attachment metadata hash, so a client
+      # with a resource-selection UI can pull the bytes through resources/read
+      # without the model restating the URI.
+      def attachment_link_block(item)
+        {
+          type: 'resource_link',
+          uri: item[:resource_uri],
+          name: item[:filename],
+          description: item[:description],
+          mimeType: item[:content_type],
+          size: item[:filesize]
+        }.compact
       end
     end
   end

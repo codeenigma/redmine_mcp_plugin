@@ -112,6 +112,8 @@ as the read bootstrap scopes for an initial client handshake. When read-only mod
 is off, they also advertise the write scopes ticked under **Write scopes requested
 at sign-in** on the plugin's settings page, by default
 `add_issues add_issue_notes manage_versions edit_wiki_pages set_notes_private`.
+Attachment writes use `edit_issues`, which is not in that default set: tick it if
+clients should be able to create or delete issue attachments without a step-up.
 Clients that never act on a step-up challenge, such as claude.ai connectors,
 therefore still receive a write-capable token. Private-note scopes are included
 because private notes are routine team discussion; the user's role still decides
@@ -167,6 +169,8 @@ tokens that already hold `add_issues`.
 | Users | `list_users` | Filtered by Redmine principal visibility |
 | Issue custom fields | `list_issue_custom_fields` | `view_issues`, plus `add_issues` on the project |
 | Create an issue | `create_issue` (optional `custom_fields`, by id or name; see `list_issue_custom_fields`) | `add_issues`; read-only mode must be disabled |
+| Add an issue attachment | `add_issue_attachment` (file bytes as base64; optional `content_type` and `description`) | `edit_issues`; read-only mode must be disabled; for OAuth clients, `edit_issues` must be ticked as a sign-in scope (it is not by default) |
+| Delete an issue attachment | `delete_issue_attachment` | `edit_issues`; read-only mode must be disabled; for OAuth clients, `edit_issues` must be ticked as a sign-in scope (it is not by default) |
 | Add an issue note | `add_issue_note` | `add_issue_notes`; private notes also require `set_notes_private`; read-only mode must be disabled |
 | Log time | `log_time` | `log_time` on the issue's project or on a visible project directly; pass either `issue_id` or `project`; supports time-entry custom fields; the entry is always attributed to the authenticated user; read-only mode must be disabled; for OAuth clients, `log_time` must be ticked as a sign-in scope (it is not by default) |
 
@@ -273,7 +277,11 @@ attachments: each is returned as metadata (including its `resource_uri` and a
 credential-free `human_download_url`) and as a `resource_link` content block a
 resource-aware client can select. Fetch the bytes with `resources/read` on the
 `resource_uri`. The read runs as the authenticated user and rechecks issue and
-attachment visibility every time, so a URI is not a capability.
+attachment visibility every time, so a URI is not a capability. Create and delete
+files with `add_issue_attachment` and `delete_issue_attachment`; both use
+Redmine's attachable workflow and journal the change. The create tool accepts
+file bytes as base64 input but never returns bytes; read them back through the
+resource URI.
 
 Safe UTF-8 text is returned as `text`; every other type, including HTML and SVG,
 is returned as a base64 `blob`. One read is capped at 5 MiB; a larger but visible

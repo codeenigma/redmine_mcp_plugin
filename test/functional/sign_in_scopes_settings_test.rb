@@ -28,6 +28,7 @@ class RedmineMcpPluginSignInScopesSettingsTest < Redmine::ControllerTest
     assert_select 'input[type=checkbox][name=?][value=add_issues][checked]', SCOPE_FIELD
     assert_select 'input[type=checkbox][name=?][value=set_notes_private][checked]', SCOPE_FIELD
     assert_select 'input[type=checkbox][name=?][value=log_time]:not([checked])', SCOPE_FIELD
+    assert_select 'input[type=checkbox][name=?][value=edit_issues]:not([checked])', SCOPE_FIELD
   end
 
   def test_settings_page_warns_about_an_application_missing_a_sign_in_scope

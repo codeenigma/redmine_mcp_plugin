@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'base64'
 require File.expand_path('../test_helper', __dir__)
 
 class McpControllerTest < Redmine::ControllerTest
@@ -303,6 +304,86 @@ class McpControllerTest < Redmine::ControllerTest
       'error_description="The access token lacks the scope required for this operation"',
       response.headers['WWW-Authenticate']
     )
+  end
+
+  # edit_issues is a new write scope for the attachment tools. Until an
+  # administrator ticks it, it must not enter the sign-in request or produce a
+  # challenge an OAuth application could not satisfy.
+  def test_unselected_edit_issues_scope_is_not_requested_offered_or_challenged
+    enable_mcp('read_only' => '0')
+    post_mcp rpc('tools/list')
+    assert_not_includes response.headers['WWW-Authenticate'][/scope="([^"]*)"/, 1].split, 'edit_issues'
+
+    oauth = oauth_headers(User.find(2), scopes: 'view_issues')
+    post_mcp rpc('tools/list'), oauth
+    names = json_body['result']['tools'].pluck('name')
+    assert_not_includes names, 'add_issue_attachment'
+    assert_not_includes names, 'delete_issue_attachment'
+
+    post_mcp rpc('tools/call', { 'name' => 'add_issue_attachment',
+                                 'arguments' => { 'issue_id' => 1, 'filename' => 'x.txt',
+                                                  'content_base64' => Base64.strict_encode64('x') } }), oauth
+    assert_response :forbidden
+    assert_nil response.headers['WWW-Authenticate']
+  end
+
+  def test_issue_attachment_challenge_requests_edit_issues_once_selected
+    enable_mcp('read_only' => '0',
+               'sign_in_write_scopes' => RedmineMcpPlugin::Settings::DEFAULTS['sign_in_write_scopes'] + %w[edit_issues])
+    oauth = oauth_headers(User.find(2), scopes: 'view_issues')
+
+    post_mcp rpc('tools/list'), oauth
+    assert_includes json_body['result']['tools'].pluck('name'), 'add_issue_attachment'
+
+    post_mcp rpc('tools/call', { 'name' => 'add_issue_attachment',
+                                 'arguments' => { 'issue_id' => 1, 'filename' => 'x.txt',
+                                                  'content_base64' => Base64.strict_encode64('x') } }), oauth
+
+    assert_response :forbidden
+    assert_equal(
+      'Bearer error="insufficient_scope", scope="edit_issues", ' \
+      'resource_metadata="http://test.host/.well-known/oauth-protected-resource/mcp", ' \
+      'error_description="The access token lacks the scope required for this operation"',
+      response.headers['WWW-Authenticate']
+    )
+  end
+
+  # Issue.visible ignores OAuth scopes, so both attachment writes must re-check
+  # the token-narrowed view permission before touching or disclosing an issue.
+  def test_attachment_writes_refuse_a_token_without_view_issues
+    enable_mcp('read_only' => '0')
+    oauth = oauth_headers(User.find(2), scopes: 'edit_issues')
+    calls = [
+      ['add_issue_attachment', { 'issue_id' => 1, 'filename' => 'x.txt',
+                                 'content_base64' => Base64.strict_encode64('x') }],
+      ['delete_issue_attachment', { 'issue_id' => 3, 'attachment_id' => 6 }]
+    ]
+
+    calls.each do |name, arguments|
+      post_mcp rpc('tools/call', { 'name' => name, 'arguments' => arguments }), oauth
+
+      assert_response :success
+      assert json_body.dig('result', 'isError'), "#{name} must fail without view_issues"
+      assert_match(/No visible issue/, json_body.dig('result', 'content', 0, 'text'))
+    end
+  end
+
+  def test_add_issue_attachment_succeeds_with_view_and_edit_scopes
+    set_tmp_attachments_directory
+    enable_mcp('read_only' => '0')
+    oauth = oauth_headers(User.find(2), scopes: 'view_issues edit_issues')
+
+    assert_difference 'Attachment.count', 1 do
+      with_settings(notified_events: []) do
+        post_mcp rpc('tools/call', { 'name' => 'add_issue_attachment',
+                                     'arguments' => { 'issue_id' => 1, 'filename' => 'oauth.txt',
+                                                      'content_base64' => Base64.strict_encode64('oauth') } }), oauth
+      end
+    end
+
+    assert_response :success
+    assert_not json_body.dig('result', 'isError')
+    assert_equal 'oauth.txt', json_body.dig('result', 'structuredContent', 'attachment', 'filename')
   end
 
   # An upgrade that registers log_time must not change what clients request at

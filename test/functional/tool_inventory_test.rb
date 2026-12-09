@@ -163,6 +163,24 @@ class RedmineMcpPluginToolInventoryTest < ActiveSupport::TestCase
 
     assert_not_includes names, 'create_version'
     assert_not_includes names, 'create_wiki_page'
+    assert_not_includes names, 'add_issue_attachment'
+    assert_not_includes names, 'delete_issue_attachment'
+  end
+
+  def test_add_issue_attachment_is_a_non_idempotent_non_destructive_write
+    annotations = RedmineMcpPlugin::Tools::AddIssueAttachment.to_h[:annotations]
+
+    assert_not annotations[:readOnlyHint]
+    assert_not annotations[:destructiveHint]
+    assert_not annotations[:idempotentHint], 'each call creates a new attachment'
+  end
+
+  def test_delete_issue_attachment_is_a_destructive_write
+    annotations = RedmineMcpPlugin::Tools::DeleteIssueAttachment.to_h[:annotations]
+
+    assert_not annotations[:readOnlyHint]
+    assert annotations[:destructiveHint]
+    assert_not annotations[:idempotentHint], 'deleting a missing attachment is an error'
   end
 
   def test_create_wiki_page_advertises_idempotent_non_destructive_write

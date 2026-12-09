@@ -186,7 +186,7 @@ module RedmineMcpPlugin
         visible = issue.attachments.select { |attachment| attachment.visible?(user) }
         offset  = [arguments['attachments_offset'].presence&.to_i || 0, 0].max
         limit   = attachments_limit(arguments)
-        rows    = (visible.slice(offset, limit) || []).map { |attachment| attachment_metadata(issue, attachment) }
+        rows    = (visible.slice(offset, limit) || []).map { |attachment| attachment_ref(issue, attachment) }
         paged(total: visible.size, offset: offset, key: :items, rows: rows)
       end
 
@@ -197,25 +197,6 @@ module RedmineMcpPlugin
         [[requested, 1].max, Settings.max_results].min
       end
 
-      # Metadata only; bytes are read through the attachment Resource, so each
-      # item carries its stable resource URI rather than content. The
-      # human_download_url is a credential-free manual fallback for a user already
-      # authenticated to Redmine -- not a client-fetchable MCP resource -- and is
-      # what the too-large resources/read error points back to.
-      def attachment_metadata(issue, attachment)
-        {
-          id: attachment.id,
-          filename: attachment.filename,
-          filesize: attachment.filesize,
-          content_type: attachment.content_type.presence,
-          description: attachment.description.presence,
-          author: identity(attachment.author),
-          created_on: iso(attachment.created_on),
-          resource_uri: "redmine://issues/#{issue.id}/attachments/#{attachment.id}",
-          human_download_url: RedmineMcpPlugin::Resources.download_url(attachment)
-        }
-      end
-
       # A resource_link block per returned attachment, so a client with a
       # resource-selection UI can pull the bytes through resources/read without
       # the model first restating the URI. Built from the metadata already in the
@@ -224,16 +205,7 @@ module RedmineMcpPlugin
       def content_blocks(payload)
         page = payload[:attachments]
         items = page.is_a?(Hash) ? Array(page[:items]) : []
-        items.map do |item|
-          {
-            type: 'resource_link',
-            uri: item[:resource_uri],
-            name: item[:filename],
-            description: item[:description],
-            mimeType: item[:content_type],
-            size: item[:filesize]
-          }.compact
-        end
+        items.map { |item| attachment_link_block(item) }
       end
     end
   end
