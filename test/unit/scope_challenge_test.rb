@@ -68,6 +68,10 @@ class RedmineMcpPluginScopeChallengeTest < ActiveSupport::TestCase
     assert_includes scopes, 'view_project'
   end
 
+  def test_issue_editing_is_a_write_tier_scope
+    assert_equal :write, Challenge::SCOPE_TIERS.fetch(:edit_issues)
+  end
+
   def test_time_logging_is_a_write_tier_scope
     assert_equal :write, Challenge::SCOPE_TIERS.fetch(:log_time)
 

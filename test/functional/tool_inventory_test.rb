@@ -163,6 +163,13 @@ class RedmineMcpPluginToolInventoryTest < ActiveSupport::TestCase
 
     assert_not_includes names, 'create_version'
     assert_not_includes names, 'create_wiki_page'
+    assert_not_includes names, 'update_issue_status'
+  end
+
+  def test_issue_status_discovery_is_listed_in_read_only_mode
+    names = tools_list(build_server(User.find(2))).map { |t| t[:name] }
+
+    assert_includes names, 'get_issue_statuses'
   end
 
   def test_create_wiki_page_advertises_idempotent_non_destructive_write

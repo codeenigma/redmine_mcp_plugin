@@ -153,13 +153,16 @@ token scopes; tools denied by the user's role remain hidden. A tool is also
 hidden when the token lacks its scope and a new sign-in would not request it,
 because reconnecting could not make it usable. `list_issue_custom_fields`
 follows `add_issues` this way, so in read-only mode it is listed only for
-tokens that already hold `add_issues`.
+tokens that already hold `add_issues`. `update_issue_status` follows
+`edit_issues` the same way; tick it under the sign-in write scopes to make the
+tool available to OAuth clients.
 
 | Capability | Tools | Required Redmine permission |
 |---|---|---|
 | Identity | `whoami` | None |
 | Projects | `list_projects`, `get_project` | `view_project` |
 | Issues | `search_issues`, `get_issue` | `view_issues` |
+| Issue statuses | `get_issue_statuses` (current status plus the transitions available to this user) | `view_issues` |
 | Wiki pages | `list_wiki_pages`, `get_wiki_page` | `view_wiki_pages` |
 | Metadata | `list_enumerations` | None |
 | Time entries | `list_time_entry_activities`, `list_time_entry_fields` | None; project-scoped results follow project visibility |
@@ -167,6 +170,7 @@ tokens that already hold `add_issues`.
 | Users | `list_users` | Filtered by Redmine principal visibility |
 | Issue custom fields | `list_issue_custom_fields` | `view_issues`, plus `add_issues` on the project |
 | Create an issue | `create_issue` (optional `custom_fields`, by id or name; see `list_issue_custom_fields`) | `add_issues`; read-only mode must be disabled |
+| Update an issue status | `update_issue_status` (status name or id from `get_issue_statuses`) | `edit_issues`; read-only mode must be disabled; for OAuth clients, `edit_issues` must be ticked as a sign-in scope (it is not by default) |
 | Add an issue note | `add_issue_note` | `add_issue_notes`; private notes also require `set_notes_private`; read-only mode must be disabled |
 | Log time | `log_time` | `log_time` on the issue's project or on a visible project directly; pass either `issue_id` or `project`; supports time-entry custom fields; the entry is always attributed to the authenticated user; read-only mode must be disabled; for OAuth clients, `log_time` must be ticked as a sign-in scope (it is not by default) |
 

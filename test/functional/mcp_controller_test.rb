@@ -340,6 +340,55 @@ class McpControllerTest < Redmine::ControllerTest
     assert_not json_body.dig('result', 'isError')
   end
 
+  def test_issue_status_update_challenge_requests_the_edit_issues_scope
+    enable_mcp('read_only' => '0',
+               'sign_in_write_scopes' => RedmineMcpPlugin::Settings::DEFAULTS['sign_in_write_scopes'] + %w[edit_issues])
+    post_mcp rpc('tools/list')
+    assert_includes response.headers['WWW-Authenticate'][/scope="([^"]*)"/, 1].split, 'edit_issues'
+
+    oauth = oauth_headers(User.find(2), scopes: 'view_issues')
+    post_mcp rpc('tools/list'), oauth
+    assert_includes json_body['result']['tools'].pluck('name'), 'update_issue_status'
+
+    post_mcp rpc('tools/call', { 'name' => 'update_issue_status',
+                                 'arguments' => { 'issue_id' => 1, 'status' => 'Closed' } }), oauth
+
+    assert_response :forbidden
+    assert_equal(
+      'Bearer error="insufficient_scope", scope="edit_issues", ' \
+      'resource_metadata="http://test.host/.well-known/oauth-protected-resource/mcp", ' \
+      'error_description="The access token lacks the scope required for this operation"',
+      response.headers['WWW-Authenticate']
+    )
+  end
+
+  # Issue.visible ignores OAuth scopes, so update_issue_status must not let a
+  # token without view_issues read or write an issue it could not view.
+  def test_issue_status_update_refuses_a_token_without_view_issues
+    enable_mcp('read_only' => '0',
+               'sign_in_write_scopes' => RedmineMcpPlugin::Settings::DEFAULTS['sign_in_write_scopes'] + %w[edit_issues])
+    issue = Issue.find(1)
+    call = rpc('tools/call', { 'name' => 'update_issue_status',
+                               'arguments' => { 'issue_id' => issue.id, 'status' => 'Closed' } })
+
+    with_settings(notified_events: []) do
+      assert_no_difference -> { issue.journals.count } do
+        post_mcp call, oauth_headers(User.find(2), scopes: 'edit_issues')
+      end
+      assert_response :success
+      assert json_body['result']['isError']
+      assert_match(/No visible issue/, json_body['result']['content'].first['text'])
+      assert_equal 'New', issue.reload.status.name
+
+      assert_difference -> { issue.journals.count }, 1 do
+        post_mcp call, oauth_headers(User.find(2), scopes: 'view_issues edit_issues')
+      end
+      assert_response :success
+      assert_not json_body.dig('result', 'isError')
+      assert_equal 'Closed', issue.reload.status.name
+    end
+  end
+
   def test_time_logging_challenge_requests_the_log_time_scope_once_selected
     enable_mcp('read_only' => '0',
                'sign_in_write_scopes' => RedmineMcpPlugin::Settings::DEFAULTS['sign_in_write_scopes'] + %w[log_time])

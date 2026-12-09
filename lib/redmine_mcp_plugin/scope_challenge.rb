@@ -24,6 +24,7 @@ module RedmineMcpPlugin
 
       admin: :write,
       add_issues: :write,
+      edit_issues: :write,
       add_issue_notes: :write,
       set_notes_private: :write,
       manage_versions: :write,
