@@ -18,6 +18,10 @@ module RedmineMcpPlugin
           'tracker' => { 'type' => 'string', 'description' => 'Tracker name. Defaults to the project default.' },
           'priority' => { 'type' => 'string', 'description' => 'Priority name. Defaults to the Redmine default.' },
           'assigned_to' => { 'type' => 'string', 'description' => 'Login of the user to assign to.' },
+          'category' => { 'type' => %w[string integer],
+                          'description' => 'Issue category name or numeric id. Use get_project to list categories.' },
+          'estimated_hours' => { 'type' => 'number', 'minimum' => 0,
+                                 'description' => 'Estimated hours, non-negative.' },
           'custom_fields' => {
             'type' => 'array',
             'description' => 'Custom field values, each naming the field by id or name. Use ' \
@@ -47,6 +51,7 @@ module RedmineMcpPlugin
         authorize!(:add_issues, project)
 
         issue = Issue.new(project: project, author: user)
+        warnings = []
         attributes = { 'subject' => arguments['subject'].to_s,
                        'description' => arguments['description'].to_s }
 
@@ -73,14 +78,19 @@ module RedmineMcpPlugin
 
         issue.safe_attributes = attributes
         # Resolved after the tracker is set: the settable fields depend on it.
+        optional = IssueFields.attributes_for(issue, user, arguments, warnings)
+        issue.safe_attributes = optional if optional.any?
         if (entries = arguments['custom_fields'].presence)
           issue.safe_attributes = { 'custom_field_values' => IssueCustomFields.resolve(issue, user, entries) }
         end
-        raise ToolError, "Could not create issue: #{issue.errors.full_messages.join('; ')}" unless issue.save
+        save_issue!(issue, action: 'create', tool: 'create_issue')
 
-        { id: issue.id, subject: issue.subject, project_identifier: project.identifier,
-          status: issue.status&.name, tracker: issue.tracker&.name, created_on: iso(issue.created_on),
-          custom_fields: visible_custom_fields(issue) }
+        payload = { id: issue.id, subject: issue.subject, project_identifier: project.identifier,
+                    status: issue.status&.name, tracker: issue.tracker&.name,
+                    category: issue.category&.name, estimated_hours: issue.estimated_hours,
+                    created_on: iso(issue.created_on), custom_fields: visible_custom_fields(issue) }
+        payload[:warnings] = warnings if warnings.any?
+        payload
       end
 
       # Same visibility rule as get_issue: core hides fields the roles cannot see.

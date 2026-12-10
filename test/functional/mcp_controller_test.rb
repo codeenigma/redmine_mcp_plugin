@@ -340,6 +340,28 @@ class McpControllerTest < Redmine::ControllerTest
     assert_not json_body.dig('result', 'isError')
   end
 
+  def test_issue_update_challenge_requests_the_edit_issues_scope
+    enable_mcp('read_only' => '0',
+               'sign_in_write_scopes' => RedmineMcpPlugin::Settings::DEFAULTS['sign_in_write_scopes'] + %w[edit_issues])
+    post_mcp rpc('tools/list')
+    assert_includes response.headers['WWW-Authenticate'][/scope="([^"]*)"/, 1].split, 'edit_issues'
+
+    oauth = oauth_headers(User.find(2), scopes: 'view_issues')
+    post_mcp rpc('tools/list'), oauth
+    assert_includes json_body['result']['tools'].pluck('name'), 'update_issue'
+
+    post_mcp rpc('tools/call', { 'name' => 'update_issue',
+                                 'arguments' => { 'issue_id' => 1, 'subject' => 'x' } }), oauth
+
+    assert_response :forbidden
+    assert_equal(
+      'Bearer error="insufficient_scope", scope="edit_issues", ' \
+      'resource_metadata="http://test.host/.well-known/oauth-protected-resource/mcp", ' \
+      'error_description="The access token lacks the scope required for this operation"',
+      response.headers['WWW-Authenticate']
+    )
+  end
+
   def test_issue_status_update_challenge_requests_the_edit_issues_scope
     enable_mcp('read_only' => '0',
                'sign_in_write_scopes' => RedmineMcpPlugin::Settings::DEFAULTS['sign_in_write_scopes'] + %w[edit_issues])

@@ -7,8 +7,8 @@ require File.expand_path('../test_helper', __dir__)
 # status_id directly.
 class RedmineMcpPluginIssueStatusTest < ActiveSupport::TestCase
   fixtures :projects, :users, :email_addresses, :roles, :members, :member_roles,
-           :issues, :issue_statuses, :trackers, :enumerations, :enabled_modules,
-           :journals, :journal_details
+           :issues, :issue_statuses, :issue_categories, :trackers, :enumerations,
+           :enabled_modules, :journals, :journal_details
 
   def setup
     Setting.plugin_redmine_mcp_plugin = RedmineMcpPlugin::Settings::DEFAULTS.merge('read_only' => '0')
@@ -92,6 +92,37 @@ class RedmineMcpPluginIssueStatusTest < ActiveSupport::TestCase
     assert_equal resolved.id, Issue.find(1).status_id
   end
 
+  def test_required_fields_block_a_status_change_with_actionable_error
+    issue = Issue.find(4)
+    require_workflow_field('category_id', status_id: 2, role_id: 2)
+    require_workflow_field('estimated_hours', status_id: 2, role_id: 2)
+
+    result = update_status_as(@manager, issue, 'Assigned')
+
+    assert result[:isError]
+    text = result[:content].first[:text]
+    assert_match(/required fields are blank:/, text)
+    assert_match(/category/, text)
+    assert_match(/estimated_hours/, text)
+    assert_match(/pass them to update_issue/, text)
+    assert_equal 'New', issue.reload.status.name
+  end
+
+  def test_status_change_succeeds_after_update_issue_sets_required_fields
+    issue = Issue.find(4)
+    require_workflow_field('category_id', status_id: 2, role_id: 2)
+    require_workflow_field('estimated_hours', status_id: 2, role_id: 2)
+
+    update_result = update_issue_as(@manager, issue,
+                                    'category' => 'Stock management', 'estimated_hours' => 2)
+
+    assert_not update_result[:isError], update_result[:content]&.first&.dig(:text)
+    result = update_status_as(@manager, issue.reload, 'Assigned')
+
+    assert_not result[:isError], result[:content]&.first&.dig(:text)
+    assert_equal 'Assigned', issue.reload.status.name
+  end
+
   def test_setting_the_current_status_is_a_no_op
     issue = Issue.find(1)
     journals_before = Journal.where(journalized: issue).count
@@ -157,6 +188,20 @@ class RedmineMcpPluginIssueStatusTest < ActiveSupport::TestCase
   end
 
   private
+
+  def require_workflow_field(field_name, status_id:, role_id: 1)
+    WorkflowPermission.create!(tracker_id: 1, old_status_id: status_id, role_id: role_id,
+                               field_name: field_name, rule: 'required')
+  end
+
+  def update_issue_as(user, issue, attributes)
+    User.current = user
+    with_settings(notified_events: []) do
+      call_as(user, 'update_issue', { 'issue_id' => issue.id }.merge(attributes))[:result]
+    end
+  ensure
+    User.current = nil
+  end
 
   def update_status_as(user, issue, status)
     User.current = user

@@ -9,7 +9,7 @@ require File.expand_path('../test_helper', __dir__)
 # the tool bodies directly.
 class RedmineMcpPluginToolInventoryTest < ActiveSupport::TestCase
   fixtures :projects, :users, :email_addresses, :roles, :members, :member_roles,
-           :groups_users, :issues, :issue_statuses, :trackers, :enumerations,
+           :groups_users, :issues, :issue_statuses, :issue_categories, :trackers, :enumerations,
            :enabled_modules, :journals, :journal_details, :versions, :wikis,
            :wiki_pages, :wiki_contents, :custom_fields, :custom_fields_projects,
            :custom_fields_trackers, :custom_values
@@ -163,6 +163,7 @@ class RedmineMcpPluginToolInventoryTest < ActiveSupport::TestCase
 
     assert_not_includes names, 'create_version'
     assert_not_includes names, 'create_wiki_page'
+    assert_not_includes names, 'update_issue'
     assert_not_includes names, 'update_issue_status'
   end
 
@@ -384,7 +385,8 @@ class RedmineMcpPluginToolInventoryTest < ActiveSupport::TestCase
       result = create_issue_as(User.find(2))
 
       assert result[:isError]
-      assert_match(/Database cannot be blank/i, result[:content].first[:text])
+      assert_match(/required fields are blank/, result[:content].first[:text])
+      assert_match(/Database/, result[:content].first[:text])
     end
   end
 
@@ -418,15 +420,68 @@ class RedmineMcpPluginToolInventoryTest < ActiveSupport::TestCase
     assert_not result[:isError], result[:content]&.first&.dig(:text)
   end
 
+  # --- create_issue standard fields -----------------------------------------
+
+  def test_create_issue_sets_category_and_estimated_hours
+    result = create_issue_as(User.find(2), category: 'Printing', estimated_hours: 4.5)
+
+    assert_not result[:isError], result[:content]&.first&.dig(:text)
+    issue = Issue.find(result[:structuredContent][:id])
+    assert_equal 'Printing', issue.category.name
+    assert_equal 4.5, issue.estimated_hours
+    assert_equal 'Printing', result[:structuredContent][:category]
+    assert_equal 4.5, result[:structuredContent][:estimated_hours]
+  end
+
+  def test_create_issue_accepts_category_by_id
+    result = create_issue_as(User.find(2), category: 2)
+
+    assert_not result[:isError], result[:content]&.first&.dig(:text)
+    assert_equal 2, Issue.find(result[:structuredContent][:id]).category_id
+  end
+
+  def test_create_issue_rejects_an_unknown_category
+    assert_no_difference 'Issue.count' do
+      result = create_issue_as(User.find(2), category: 'No such category')
+
+      assert result[:isError]
+      assert_match(/no issue category matching/, result[:content].first[:text])
+    end
+  end
+
+  def test_create_issue_reports_required_standard_fields
+    require_workflow_field('category_id')
+    require_workflow_field('estimated_hours')
+
+    assert_no_difference 'Issue.count' do
+      result = create_issue_as(User.find(2))
+
+      assert result[:isError]
+      text = result[:content].first[:text]
+      assert_match(/required fields are blank:/, text)
+      assert_match(/category/, text)
+      assert_match(/estimated_hours/, text)
+      assert_match(/pass them to create_issue/, text)
+    end
+  end
+
   private
 
-  def create_issue_as(user, custom_fields: nil)
+  def require_workflow_field(field_name)
+    WorkflowPermission.create!(tracker_id: 1, old_status_id: 1, role_id: 1,
+                               field_name: field_name, rule: 'required')
+  end
+
+  def create_issue_as(user, custom_fields: nil, **extra)
     arguments = { 'project' => 'ecookbook', 'tracker' => 'Bug', 'subject' => 'MCP custom fields' }
+    arguments.merge!(extra.transform_keys(&:to_s))
     arguments['custom_fields'] = custom_fields if custom_fields
     # McpController sets User.current after authenticating; Issue#safe_attributes=
     # reads it, so the tool needs it set the same way here.
     User.current = user
-    with_read_only_off { call_as(user, 'create_issue', arguments)[:result] }
+    with_settings(notified_events: []) do
+      with_read_only_off { call_as(user, 'create_issue', arguments)[:result] }
+    end
   ensure
     User.current = nil
   end

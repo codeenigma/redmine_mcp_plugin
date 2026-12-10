@@ -153,9 +153,9 @@ token scopes; tools denied by the user's role remain hidden. A tool is also
 hidden when the token lacks its scope and a new sign-in would not request it,
 because reconnecting could not make it usable. `list_issue_custom_fields`
 follows `add_issues` this way, so in read-only mode it is listed only for
-tokens that already hold `add_issues`. `update_issue_status` follows
-`edit_issues` the same way; tick it under the sign-in write scopes to make the
-tool available to OAuth clients.
+tokens that already hold `add_issues`. `update_issue` and `update_issue_status`
+follow `edit_issues` the same way; tick it under the sign-in write scopes to
+make those tools available to OAuth clients.
 
 | Capability | Tools | Required Redmine permission |
 |---|---|---|
@@ -169,10 +169,18 @@ tool available to OAuth clients.
 | List time entries | `list_time_entries` (all visible projects, one project tree, or one issue) | `view_time_entries`; project and issue contexts also require it on the named project; results follow project and role time-entry visibility |
 | Users | `list_users` | Filtered by Redmine principal visibility |
 | Issue custom fields | `list_issue_custom_fields` | `view_issues`, plus `add_issues` on the project |
-| Create an issue | `create_issue` (optional `custom_fields`, by id or name; see `list_issue_custom_fields`) | `add_issues`; read-only mode must be disabled |
+| Create an issue | `create_issue` (optional `category`, `estimated_hours`, and `custom_fields`, by id or name; see `get_project` and `list_issue_custom_fields`) | `add_issues`; read-only mode must be disabled |
+| Update an issue | `update_issue` (optional `category`, `estimated_hours`, and `custom_fields`, by id or name; see `get_project` and `list_issue_custom_fields`) | `edit_issues`; read-only mode must be disabled; for OAuth clients, `edit_issues` must be ticked as a sign-in scope (it is not by default) |
 | Update an issue status | `update_issue_status` (status name or id from `get_issue_statuses`) | `edit_issues`; read-only mode must be disabled; for OAuth clients, `edit_issues` must be ticked as a sign-in scope (it is not by default) |
 | Add an issue note | `add_issue_note` | `add_issue_notes`; private notes also require `set_notes_private`; read-only mode must be disabled |
 | Log time | `log_time` | `log_time` on the issue's project or on a visible project directly; pass either `issue_id` or `project`; supports time-entry custom fields; the entry is always attributed to the authenticated user; read-only mode must be disabled; for OAuth clients, `log_time` must be ticked as a sign-in scope (it is not by default) |
+
+`create_issue`, `update_issue`, and `update_issue_status` name any
+workflow-required fields that are still blank when a save is refused, so an MCP
+client can ask the user for those values instead of retrying with the same
+payload. `create_issue` and `update_issue` accept `category` by name or numeric
+id and `estimated_hours`; use `get_project` to discover a project's issue
+categories.
 
 `list_time_entry_fields` resolves an issue or project and returns the required
 time-log fields plus the time-entry custom fields the caller can see, including

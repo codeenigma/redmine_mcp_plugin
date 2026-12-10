@@ -50,7 +50,8 @@ module RedmineMcpPlugin
         unless issue.status_id == target.id
           raise ToolError, "Status #{target.name.inspect} is not available for issue ##{issue.id}"
         end
-        raise ToolError, "Could not update issue: #{issue.errors.full_messages.join('; ')}" unless issue.save
+
+        save_issue!(issue, action: 'change the status of', tool: 'update_issue')
 
         journal_id = issue.current_journal&.id
         issue.reload

@@ -253,6 +253,22 @@ module RedmineMcpPlugin
         raise ToolError, 'You do not have permission to do that' unless user.allowed_to?(permission, project)
       end
 
+      # Saves an issue and, when core rejects it for blank workflow-required
+      # fields, names those fields so the caller can ask the user for values
+      # instead of guessing from core's generic validation summary.
+      def save_issue!(issue, action:, tool:)
+        return if issue.save
+
+        missing = IssueFields.missing_required(issue)
+        if missing.any?
+          raise ToolError,
+                "Could not #{action} issue: required fields are blank: #{missing.join(', ')}. " \
+                "Ask the user for those values and pass them to #{tool} where the field is available."
+        end
+
+        raise ToolError, "Could not #{action} issue: #{issue.errors.full_messages.join('; ')}"
+      end
+
       # Applies the administrator's ceiling and clamps to one in case a tool's
       # schema omits its minimum, preventing invalid limits from reaching Rails.
       def limit_for(arguments)
